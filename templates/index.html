@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer</title>
+    <meta name="description" content="A premium, interactive dashboard for exploring, filtering, and sharing Google Cloud BigQuery release notes.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand">
+                <div class="logo-wrapper">
+                    <!-- BigQuery Database Cloud SVG Logo -->
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM13 18H11V16H13V18ZM15.2 10.5L14.3 11.4C13.6 12.1 13 12.7 13 14H11V13.5C11 12.4 11.4 11.4 12.2 10.7L13.4 9.5C13.8 9.1 14 8.6 14 8C14 6.9 13.1 6 12 6C10.9 6 10 6.9 10 8H8C8 5.8 9.8 4 12 4C14.2 4 16 5.8 16 8C16 9 15.6 9.9 15.2 10.5Z" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="app-title">BigQuery Release Notes</h1>
+                    <p class="app-subtitle">Stay updated with the latest changes in BigQuery</p>
+                </div>
+            </div>
+            <div class="actions">
+                <div class="status-indicator">
+                    <span class="pulse-dot"></span>
+                    <span id="last-updated-text" class="status-text">Checking...</span>
+                </div>
+                <button id="refresh-button" class="btn btn-primary" aria-label="Refresh release notes">
+                    <!-- Spinner Icon inside refresh -->
+                    <svg id="refresh-icon" class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-content">
+        <!-- Dashboard Toolbar -->
+        <section class="toolbar" aria-label="Filters and Search">
+            <div class="search-box">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="search-input" placeholder="Search updates by keyword, table, feature..." aria-label="Search release notes">
+                <button id="clear-search-btn" class="clear-btn" aria-label="Clear search" style="display: none;">&times;</button>
+            </div>
+
+            <div class="filter-wrapper">
+                <span class="filter-label">Filter:</span>
+                <div id="filter-pills" class="filter-pills" role="radiogroup" aria-label="Update types">
+                    <button class="pill active" data-filter="all" role="radio" aria-checked="true">All</button>
+                    <button class="pill" data-filter="Feature" role="radio" aria-checked="false">Features</button>
+                    <button class="pill" data-filter="Announcement" role="radio" aria-checked="false">Announcements</button>
+                    <button class="pill" data-filter="Change" role="radio" aria-checked="false">Changes</button>
+                    <button class="pill" data-filter="Bug Fix" role="radio" aria-checked="false">Bug Fixes</button>
+                    <button class="pill" data-filter="Issue" role="radio" aria-checked="false">Issues</button>
+                    <button class="pill" data-filter="Deprecation" role="radio" aria-checked="false">Deprecations</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Bar -->
+        <section class="stats-bar">
+            <div id="notes-count-text" class="stats-text">Loading updates...</div>
+        </section>
+
+        <!-- Feed Container -->
+        <section class="feed-section">
+            <!-- Skeleton Loader -->
+            <div id="skeleton-loader" class="skeleton-container">
+                <div class="skeleton-group">
+                    <div class="skeleton-date"></div>
+                    <div class="skeleton-card"></div>
+                    <div class="skeleton-card"></div>
+                </div>
+                <div class="skeleton-group">
+                    <div class="skeleton-date"></div>
+                    <div class="skeleton-card"></div>
+                </div>
+            </div>
+
+            <!-- Error message container -->
+            <div id="error-container" class="error-card" style="display: none;">
+                <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <div class="error-content">
+                    <h3 class="error-title">Failed to load release notes</h3>
+                    <p id="error-message-text" class="error-description">There was an issue connecting to the Google release notes feed. Please try again.</p>
+                    <button id="error-retry-btn" class="btn btn-secondary btn-sm">Retry Connection</button>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state-card" style="display: none;">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <h3 class="empty-title">No release notes found</h3>
+                <p class="empty-description">Try adjusting your filters or search keywords to find updates.</p>
+                <button id="reset-filters-btn" class="btn btn-secondary btn-sm">Reset Filters</button>
+            </div>
+
+            <!-- Content list -->
+            <div id="release-notes-list" class="release-list" style="display: none;">
+                <!-- Dynamically populated release notes grouped by date -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-container">
+            <p>Data source: <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" rel="noopener noreferrer">Google Cloud BigQuery RSS Feed</a></p>
+            <p>BigQuery Release Notes Explorer &bull; Built with Flask &amp; Vanilla JS</p>
+        </div>
+    </footer>
+
+    <!-- Tweet Composer Modal -->
+    <div id="tweet-modal" class="modal-overlay" style="display: none;" role="dialog" aria-labelledby="modal-title" aria-modal="true">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2 id="modal-title" class="modal-headline">Share Update on X / Twitter</h2>
+                <button id="close-modal-btn" class="close-modal-btn" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="update-preview-box">
+                    <div class="preview-badge-row">
+                        <span id="modal-badge" class="type-badge">Feature</span>
+                        <span id="modal-date" class="preview-date">June 17, 2026</span>
+                    </div>
+                    <div id="modal-html-content" class="preview-html">
+                        <!-- Tiny preview of HTML -->
+                    </div>
+                </div>
+                
+                <div class="tweet-composer-field">
+                    <label for="tweet-textarea" class="composer-label">Edit Tweet Text</label>
+                    <textarea id="tweet-textarea" class="composer-textarea" rows="5" maxlength="280" placeholder="What do you want to say about this update?"></textarea>
+                    <div class="composer-footer">
+                        <span id="tweet-char-count" class="char-count">0 / 280</span>
+                        <span id="tweet-warning" class="char-warning" style="display: none;">Exceeded limit!</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancel-tweet-btn" class="btn btn-secondary">Cancel</button>
+                <button id="submit-tweet-btn" class="btn btn-tweet">
+                    <!-- X Logo SVG -->
+                    <svg class="x-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    <span>Post to X</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
